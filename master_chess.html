@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Chess</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sq-light: #eeeed2;
+      --sq-dark: #769656;
+      --sq-highlight-light: #f6f669;
+      --sq-highlight-dark: #baca44;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #302e2b;
+      color: #f5f5f5;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #95c95d 0%, #81b64c 100%);
+      box-shadow: 0 4px 0 #5b8732;
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #5b8732; }
+    .btn-secondary {
+      background-color: #3d3b37;
+      border: 1px solid #4e4b46;
+      transition: background-color 0.15s ease;
+    }
+    .btn-secondary:hover { background-color: #4a4742; }
+    .square-light { background-color: var(--sq-light); }
+    .square-dark { background-color: var(--sq-dark); }
+    .square-highlight-light { background-color: var(--sq-highlight-light); }
+    .square-highlight-dark { background-color: var(--sq-highlight-dark); }
+    .move-dot {
+      width: 30%;
+      height: 30%;
+      border-radius: 9999px;
+      background-color: rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+    .capture-ring {
+      position: absolute;
+      inset: 6%;
+      border-radius: 9999px;
+      border: 5px solid rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+    .check-glow {
+      background: radial-gradient(circle, rgba(255, 0, 0, 0.9) 0%, rgba(255, 0, 0, 0.55) 45%, rgba(255, 0, 0, 0) 75%) !important;
+    }
+    .ghost-aura {
+      box-shadow: inset 0 0 0 2px rgba(168, 85, 247, 0.45);
+      background-image: linear-gradient(rgba(168, 85, 247, 0.18), rgba(168, 85, 247, 0.18));
+    }
+    .piece-dragging {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.12);
+      filter: drop-shadow(0 8px 12px rgba(0,0,0,0.45));
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #262421; border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #4a4742; border-radius: 8px; }
+  </style>
+</head>
+<body class="flex items-center justify-center p-2 sm:p-4">
+
+  <!-- MENU PRINCIPAL -->
+  <div id="menu-screen" class="w-full max-w-md bg-[#262421] rounded-2xl shadow-2xl border border-[#3d3b37] p-6 sm:p-7 space-y-5">
+    <div class="text-center space-y-1">
+      <div class="text-4xl">♟️</div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Master Chess</h1>
+      <p class="text-xs sm:text-sm text-[#b5b2ac]">Échecs classiques &amp; variante 14×12</p>
+    </div>
+
+    <!-- Mode de jeu -->
+    <div class="space-y-2">
+      <label class="block text-xs font-bold uppercase tracking-wider text-[#b5b2ac]">Mode de jeu</label>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="mode-ai-btn" onclick="selectMode('ai')" class="py-2.5 px-3 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white font-semibold text-sm transition-all">
+          🤖 Contre l'IA
+        </button>
+        <button id="mode-local-btn" onclick="selectMode('local')" class="py-2.5 px-3 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white font-semibold text-sm transition-all">
+          👥 2 Joueurs
+        </button>
+      </div>
+    </div>
+
+    <!-- Difficulté IA -->
+    <div id="ai-options" class="space-y-2">
+      <label class="block text-xs font-bold uppercase tracking-wider text-[#b5b2ac]">Niveau de l'IA</label>
+      <div class="grid grid-cols-3 gap-2">
+        <button id="diff-easy-btn" onclick="selectDifficulty('easy')" class="py-2 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white text-xs font-semibold transition-all">Facile</button>
+        <button id="diff-medium-btn" onclick="selectDifficulty('medium')" class="py-2 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white text-xs font-semibold transition-all">Moyen</button>
+        <button id="diff-hard-btn" onclick="selectDifficulty('hard')" class="py-2 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white text-xs font-semibold transition-all">Difficile</button>
+      </div>
+    </div>
+
+    <!-- Couleur -->
+    <div class="space-y-2">
+      <label class="block text-xs font-bold uppercase tracking-wider text-[#b5b2ac]">Jouer avec</label>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="color-w-btn" onclick="selectColor('w')" class="py-2.5 px-3 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white font-semibold text-sm transition-all">
+          ♔ Blancs
+        </button>
+        <button id="color-b-btn" onclick="selectColor('b')" class="py-2.5 px-3 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white font-semibold text-sm transition-all">
+          ♚ Noirs
+        </button>
+      </div>
+
+      <!-- Bouton Pièces spéciales / Échecs normaux -->
+      <div class="pt-1">
+        <button id="special-pieces-btn" onclick="toggleSpecialPieces()" class="w-full py-2.5 px-3.5 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white transition-all flex items-center justify-between text-xs sm:text-sm font-semibold cursor-pointer">
+          <span class="flex items-center gap-2">
+            <span id="special-pieces-icon">✨</span>
+            <span>Pièces spéciales (14×12)</span>
+          </span>
+          <span id="special-pieces-badge" class="px-2 py-0.5 rounded-full bg-[#81b64c] text-[#1f1d1a] text-[10px] font-extrabold uppercase tracking-wide">
+            Activé
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <button onclick="startGame()" class="btn-primary w-full py-3.5 rounded-xl text-white font-extrabold text-base tracking-wide">
+      Jouer
+    </button>
+  </div>
+
+  <!-- ÉCRAN DE JEU -->
+  <div id="game-screen" class="hidden w-full max-w-[1280px] flex flex-col lg:flex-row gap-4 items-center lg:items-start justify-center">
+
+    <!-- Colonne Plateau -->
+    <div class="flex flex-col gap-2 w-full max-w-[820px]">
+      <!-- Barre joueur du haut -->
+      <div class="flex items-center justify-between px-2 py-1.5 bg-[#262421] rounded-xl border border-[#3d3b37]">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="top-avatar" class="w-8 h-8 rounded-lg bg-[#3d3b37] flex items-center justify-center text-lg">♚</div>
+          <div class="min-w-0">
+            <div id="top-name" class="font-bold text-sm sm:text-base text-white leading-tight">Noirs</div>
+            <div id="top-captured" class="flex items-center flex-wrap min-h-[18px] -ml-1"></div>
+          </div>
+        </div>
+        <div id="top-timer" class="font-mono font-bold text-base sm:text-lg px-3 py-1 rounded-lg bg-[#1f1d1a] text-[#b5b2ac]">30:00</div>
+      </div>
+
+      <!-- Échiquier -->
+      <div class="relative w-full bg-[#262421] p-1.5 rounded-xl shadow-2xl border border-[#3d3b37]">
+        <div id="board" class="grid w-full overflow-hidden rounded-lg"></div>
+      </div>
+
+      <!-- Barre joueur du bas -->
+      <div class="flex items-center justify-between px-2 py-1.5 bg-[#262421] rounded-xl border border-[#3d3b37]">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="bottom-avatar" class="w-8 h-8 rounded-lg bg-[#3d3b37] flex items-center justify-center text-lg">♔</div>
+          <div class="min-w-0">
+            <div id="bottom-name" class="font-bold text-sm sm:text-base text-white leading-tight">Blancs</div>
+            <div id="bottom-captured" class="flex items-center flex-wrap min-h-[18px] -ml-1"></div>
+          </div>
+        </div>
+        <div id="bottom-timer" class="font-mono font-bold text-base sm:text-lg px-3 py-1 rounded-lg bg-[#1f1d1a] text-white">30:00</div>
+      </div>
+    </div>
+
+    <!-- Panneau latéral -->
+    <aside class="w-full lg:w-[320px] bg-[#262421] rounded-2xl border border-[#3d3b37] p-4 flex flex-col gap-3 shadow-xl self-stretch max-h-[820px]">
+      <div class="flex items-center justify-between border-b border-[#3d3b37] pb-2.5">
+        <div class="flex items-center gap-2">
+          <button onclick="backToMenu()" class="p-1.5 rounded-lg hover:bg-[#3d3b37] text-[#b5b2ac] hover:text-white transition-colors" title="Retour au menu">
+            ←
+          </button>
+          <span class="font-bold text-sm text-white">Master Chess</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openGuideModal()" class="w-8 h-8 rounded-lg bg-[#3d3b37] hover:bg-[#4e4b46] text-white font-extrabold text-sm flex items-center justify-center transition-colors" title="Encyclopédie des pièces">
+            ?
+          </button>
+          <button onclick="flipBoard()" class="w-8 h-8 rounded-lg bg-[#3d3b37] hover:bg-[#4e4b46] text-white text-sm flex items-center justify-center transition-colors" title="Retourner l'échiquier">
+            ⇅
+          </button>
+        </div>
+      </div>
+
+      <!-- Statut -->
+      <div id="status-box" class="px-3 py-2 rounded-xl bg-[#1f1d1a] text-center text-xs sm:text-sm font-semibold text-[#e5e2dc]">
+        Aux Blancs de jouer
+      </div>
+
+      <!-- Historique -->
+      <div class="flex-1 min-h-[160px] max-h-[420px] bg-[#1f1d1a] rounded-xl p-2 overflow-y-auto custom-scroll">
+        <div id="move-history" class="text-xs sm:text-sm space-y-1 font-mono text-[#d4d1cb]"></div>
+      </div>
+
+      <!-- Boutons d'action -->
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="undoMove()" class="btn-secondary py-2.5 px-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+          </svg>
+          Annuler
+        </button>
+        <button onclick="restartGame()" class="btn-secondary py-2.5 px-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Rejouer
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MODALE ENCYCLOPÉDIE -->
+  <div id="guide-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeGuideModal()">
+    <div class="bg-[#262421] border border-[#3d3b37] rounded-2xl max-w-lg w-full max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#3d3b37]">
+        <h2 class="text-base font-extrabold text-white">Encyclopédie des pièces</h2>
+        <button onclick="closeGuideModal()" class="w-8 h-8 rounded-lg hover:bg-[#3d3b37] text-[#b5b2ac] hover:text-white font-bold">✕</button>
+      </div>
+      <div id="guide-content" class="p-4 overflow-y-auto custom-scroll space-y-2.5 text-xs sm:text-sm text-[#d4d1cb]"></div>
+    </div>
+  </div>
+
+  <!-- MODALE PROMOTION -->
+  <div id="promotion-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#262421] border border-[#3d3b37] rounded-2xl p-5 max-w-xs w-full text-center space-y-3 shadow-2xl">
+      <h2 class="text-base font-extrabold text-white">Choisir une promotion</h2>
+      <div id="promotion-choices" class="flex items-center justify-center gap-2 flex-wrap"></div>
+    </div>
+  </div>
+
+  <!-- MODALE FIN DE PARTIE -->
+  <div id="gameover-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#262421] border border-[#3d3b37] rounded-2xl p-6 max-w-xs w-full text-center space-y-3 shadow-2xl">
+      <div id="gameover-icon" class="text-5xl">🏆</div>
+      <h2 id="gameover-title" class="text-xl font-extrabold text-white">Échec et mat !</h2>
+      <p id="gameover-subtitle" class="text-sm text-[#b5b2ac]"></p>
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="backToMenu()" class="btn-secondary py-2.5 rounded-xl text-sm font-semibold text-white">Menu</button>
+        <button onclick="restartGame()" class="btn-primary py-2.5 rounded-xl text-sm font-bold text-white">Rejouer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION & ÉTAT GLOBAL
+    // =========================================================================
+    const FILES = ['a','b','c','d','e','f','g','h','i','j','k','l','m','n'];
+    const INITIAL_TIME = 1800; // 30 minutes
+    const PIECE_VALUES = {
+      p: 100, s: 110, y: 280, n: 320, c: 300, o: 360, z: 520,
+      b: 330, r: 500, g: 450, j: 600, e: 820, q: 900, a: 1200, k: 20000
+    };
+    const PIECE_NAMES = {
+      p: 'Pion', s: 'Berolina (B)', y: 'Alibaba (Y)', n: 'Cavalier (N)',
+      c: 'Chameau (Q)', o: 'Écuyer (O)', z: 'Zèbre (Z)', b: 'Fou (B)',
+      r: 'Tour (R)', g: 'Sauterelle (G)', j: 'Bouffon (J)', e: 'Éléphant (E)',
+      q: 'Dame (Q)', a: 'Amazone (A)', k: 'Roi (K)'
+    };
+    const NOTATION_MAP = {
+      p: '', s: 'B', y: 'Y', n: 'N', c: 'Q', o: 'O', z: 'Z',
+      b: 'B', r: 'R', g: 'G', j: 'J', e: 'E', q: 'Q', a: 'A', k: 'K'
+    };
+
+    const GUIDE_ENTRIES = [
+      { type: 'a', name: 'Amazone', note: 'A', desc: 'Combine les déplacements de la Dame et du Cavalier.' },
+      { type: 'e', name: 'Éléphant', note: 'E', desc: 'Combine les déplacements de la Tour et du Cavalier (sur a1 et a12).' },
+      { type: 'z', name: 'Zèbre', note: 'Z', desc: 'Cavalier (2×1) + Roi sans diagonales + saut 2×3.' },
+      { type: 'y', name: 'Alibaba', note: 'Y', desc: 'Saute exactement de 2 cases en ligne droite ou en diagonale.' },
+      { type: 'c', name: 'Chameau', note: 'Q', desc: 'Sauteur 3×1 (comme un grand cavalier).' },
+      { type: 's', name: 'Berolina', note: 'B', desc: 'Inverse du Pion : avance en diagonale, capture tout droit (prise en passant incluse).' },
+      { type: 'g', name: 'Sauterelle', note: 'G', desc: 'Se déplace en ligne droite ou diagonale en sautant par-dessus une pièce.' },
+      { type: 'o', name: 'Écuyer', note: 'O', desc: 'Bouge comme un Roi ou un Cavalier.' },
+      { type: 'j', name: 'Bouffon', note: 'J', desc: 'Imite le dernier type de pièce déplacé par l\'adversaire.' },
+      { type: 'ghost', name: 'Fantôme', note: '👻', desc: 'Paralyse les pièces ennemies à ≤ 2 cases. Ne peut pas aller sur ses propres pièces.' }
+    ];
+
+    let specialPiecesEnabled = true;
+    let BOARD_ROWS = 12;
+    let BOARD_COLS = 14;
+    let gameMode = 'ai';
+    let aiDifficulty = 'medium';
+    let playerColor = 'w';
+    let boardFlipped = false;
+
+    let board = [];
+    let turn = 'w';
+    let castling = {};
+    let enPassant = null;
+    let lastMovedType = null;
+    let ghosts = { w: null, b: null };
+    let moveHistory = [];
+    let capturedWhite = [];
+    let capturedBlack = [];
+    let stateSnapshots = [];
+    let lastMove = null;
+    let selected = null;
+    let legalMovesForSelected = [];
+    let selectedGhost = false;
+    let ghostMovesForSelected = [];
+    let dragData = null;
+    let pendingPromotion = null;
+    let gameOver = false;
+    let timeLeft = { w: INITIAL_TIME, b: INITIAL_TIME };
+    let timerInterval = null;
+    let aiTimeout = null;
+
+    // =========================================================================
+    // SVG DES PIÈCES
+    // =========================================================================
+    function getPieceSVG(color, type, cls = 'w-full h-full') {
+      const fill = color === 'w' ? '#f8f8f8' : '#3a3a3a';
+      const shade = color === 'w' ? '#d4d4d4' : '#262626';
+      const stroke = '#1c1c1c';
+      const detail = color === 'w' ? '#1c1c1c' : '#e5e5e5';
+      const wrap = (inner) => `<svg viewBox="0 0 100 100" class="${cls}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+      switch (type) {
+        case 'p':
+          return wrap(`
+            <path d="M24 84 C24 72 36 66 38 52 C32 48 30 42 36 38 C32 34 32 24 40 18 C46 14 54 14 60 18 C68 24 68 34 64 38 C70 42 68 48 62 52 C64 66 76 72 76 84 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M52 16 C64 18 68 28 62 38 C66 42 64 48 58 52 C60 66 70 72 72 82 L58 82 C58 70 50 64 52 52 Z" fill="${shade}" opacity="0.55"/>
+            <rect x="20" y="80" width="60" height="8" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 's': // Berolina (fidèle à image_2af03b.png)
+          return wrap(`
+            <circle cx="28" cy="30" r="11" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <circle cx="50" cy="21" r="11" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <circle cx="72" cy="30" r="11" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <path d="M33 41 Q50 32 67 41 L61 52 H39 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M30 52 H70 L66 63 H34 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M37 63 Q33 74 20 86 H80 Q67 74 63 63 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M52 63 H63 Q67 74 76 84 H62 Q55 74 52 63 Z" fill="${shade}" opacity="0.55"/>
+          `);
+        case 'r':
+          return wrap(`
+            <path d="M22 18 H34 V28 H44 V18 H56 V28 H66 V18 H78 V36 L68 44 H32 L22 36 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M32 44 H68 V74 L74 82 H26 L32 74 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <rect x="20" y="78" width="60" height="10" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <path d="M54 44 H68 V74 L72 78 H58 Z" fill="${shade}" opacity="0.5"/>
+          `);
+        case 'n':
+          return wrap(`
+            <path d="M24 84 C24 68 38 60 40 46 C32 48 24 54 18 48 C14 40 24 28 32 22 L34 14 L46 20 C62 20 76 34 78 58 L80 84 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M54 24 C68 28 74 42 76 78 L62 78 C62 56 58 38 54 24 Z" fill="${shade}" opacity="0.5"/>
+            <circle cx="42" cy="32" r="3.5" fill="${detail}"/>
+            <path d="M24 44 C26 42 29 42 30 44" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <rect x="20" y="78" width="64" height="10" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'b':
+          return wrap(`
+            <circle cx="50" cy="17" r="6.5" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <path d="M50 24 C32 38 28 56 36 72 H64 C72 56 68 38 50 24 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M52 28 C64 40 66 56 60 70 H50 C54 56 54 40 52 28 Z" fill="${shade}" opacity="0.5"/>
+            <line x1="42" y1="42" x2="58" y2="54" stroke="${detail}" stroke-width="4.5" stroke-linecap="round"/>
+            <rect x="24" y="74" width="52" height="12" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'q':
+          return wrap(`
+            <circle cx="16" cy="30" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
+            <circle cx="32" cy="20" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
+            <circle cx="50" cy="16" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
+            <circle cx="68" cy="20" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
+            <circle cx="84" cy="30" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
+            <path d="M18 35 L30 66 H70 L82 35 L64 48 L50 22 L36 48 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <rect x="26" y="68" width="48" height="10" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <rect x="22" y="78" width="56" height="10" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'k':
+          return wrap(`
+            <path d="M50 10 V26 M42 18 H58" stroke="${stroke}" stroke-width="6" stroke-linecap="round"/>
+            <path d="M36 40 C22 36 16 52 28 66 L32 74 H68 L72 66 C84 52 78 36 64 40 C58 28 42 28 36 40 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M50 32 C60 32 66 38 64 44 C72 44 74 56 66 66 L62 72 H50 Z" fill="${shade}" opacity="0.4"/>
+            <rect x="24" y="74" width="52" height="12" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'c': // Chameau (fidèle à image_2be724.png)
+          return wrap(`
+            <path d="M28 74 C30 62 44 58 46 48 C38 48 32 46 28 42 C24 44 20 48 18 46 C14 42 16 36 18 34 C12 34 10 26 16 20 C22 14 34 14 42 12 C52 8 64 12 68 18 C74 14 82 16 80 24 C80 30 76 34 74 36 C78 48 76 62 78 74 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M70 22 C74 20 76 24 72 28 Z" fill="${stroke}"/>
+            <path d="M44 48 C50 50 54 50 58 48" fill="none" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
+            <path d="M16 34 C22 36 26 36 30 34" fill="none" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="52" cy="26" rx="4.5" ry="3.5" fill="${stroke}"/>
+            <rect x="20" y="72" width="64" height="14" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'y': // Alibaba (fidèle à image_2bd0ba.png)
+          return wrap(`
+            <path d="M22 72 C14 52 26 28 50 28 C74 28 86 52 78 72 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M22 48 Q50 74 78 48" fill="none" stroke="${stroke}" stroke-width="4.5"/>
+            <path d="M28 36 L44 50 M72 36 L56 50" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M44 46 C42 26 42 14 50 12 C58 14 58 26 56 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <circle cx="50" cy="54" r="9" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+            <rect x="18" y="72" width="64" height="14" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'z': // Zèbre (fidèle à image_2b6f43.png)
+          return wrap(`
+            <path d="M28 84 C28 66 42 56 44 44 C36 48 28 56 22 50 C14 42 24 28 30 20 L32 10 L44 18 L52 10 L56 18 C72 20 82 36 84 62 L86 84 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M56 20 L58 30 L68 22 M74 30 L62 38 L78 36 M80 46 L52 48 L82 54 M84 62 L46 64 L84 70 M84 76 L40 78" fill="none" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <ellipse cx="38" cy="30" rx="4" ry="6" fill="${stroke}" transform="rotate(15 38 30)"/>
+            <circle cx="24" cy="44" r="3.5" fill="${stroke}"/>
+          `);
+        case 'e': // Éléphant (fidèle à image_20e010.png)
+          return wrap(`
+            <path d="M28 84 L28 60 C20 62 14 52 18 36 C22 20 36 14 54 16 C72 18 82 32 78 52 C76 66 80 76 80 84 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M58 18 C74 22 80 34 74 50 C68 58 60 58 56 48" fill="${shade}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M28 48 C18 54 22 66 36 58 Z" fill="#ffffff" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
+            <ellipse cx="42" cy="34" rx="4" ry="3.5" fill="${stroke}"/>
+            <rect x="20" y="72" width="64" height="14" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>
+          `);
+        case 'a': // Amazone
+          return wrap(`<polygon points="20,40 34,20 50,36 66,20 80,40 72,70 28,70" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/><circle cx="50" cy="18" r="7" fill="${fill}" stroke="${stroke}" stroke-width="4"/><rect x="22" y="72" width="56" height="12" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>`);
+        case 'g': // Sauterelle
+          return wrap(`<ellipse cx="50" cy="52" rx="22" ry="14" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/><path d="M36 42 L24 22 M64 42 L76 22 M32 62 L18 78 M68 62 L82 78" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/><circle cx="42" cy="48" r="3.5" fill="${detail}"/><circle cx="58" cy="48" r="3.5" fill="${detail}"/>`);
+        case 'o': // Écuyer
+          return wrap(`<path d="M30 78 L34 32 L50 20 L66 32 L70 78 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/><path d="M50 34 V58 M38 46 H62" stroke="${detail}" stroke-width="4.5" stroke-linecap="round"/><rect x="22" y="76" width="56" height="10" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>`);
+        case 'j': // Bouffon
+          return wrap(`<path d="M20 46 Q28 22 44 38 Q50 14 56 38 Q72 22 80 46 L72 72 H28 Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/><circle cx="20" cy="44" r="5" fill="${fill}" stroke="${stroke}" stroke-width="4"/><circle cx="50" cy="18" r="5" fill="${fill}" stroke="${stroke}" stroke-width="4"/><circle cx="80" cy="44" r="5" fill="${fill}" stroke="${stroke}" stroke-width="4"/><rect x="24" y="74" width="52" height="10" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="4.5"/>`);
+        case 'ghost':
+          return wrap(`<path d="M24 84 V44 C24 24 36 14 50 14 C64 14 76 24 76 44 V84 L66 74 L58 84 L50 74 L42 84 L34 74 Z" fill="${color === 'w' ? 'rgba(255,255,255,0.88)' : 'rgba(65,45,95,0.9)'}" stroke="#a855f7" stroke-width="5" stroke-linejoin="round"/><circle cx="40" cy="44" r="5" fill="#1f1d1a"/><circle cx="60" cy="44" r="5" fill="#1f1d1a"/>`);
+        default:
+          return '';
+      }
+    }
+
+    // =========================================================================
+    // INITIALISATION DU PLATEAU
+    // =========================================================================
+    function createInitialBoard() {
+      const b = Array.from({ length: BOARD_ROWS }, () => Array(BOARD_COLS).fill(null));
+      if (!specialPiecesEnabled) {
+        const back = ['r','n','b','q','k','b','n','r'];
+        for (let c = 0; c < 8; c++) {
+          b[0][c] = { color: 'b', type: back[c], moved: false };
+          b[1][c] = { color: 'b', type: 'p', moved: false };
+          b[6][c] = { color: 'w', type: 'p', moved: false };
+          b[7][c] = { color: 'w', type: back[c], moved: false };
+        }
+        return b;
+      }
+
+      // Plateau spécial 14x12
+      const back = ['e','n','c','o','g','b','q','k','b','g','o','c','n','r'];
+      for (let c = 0; c < BOARD_COLS; c++) {
+        b[0][c] = { color: 'b', type: back[c], moved: false };
+        b[11][c] = { color: 'w', type: back[c], moved: false };
+        const isBerolina = [1, 3, 5, 7, 9, 11, 13].includes(c);
+        b[1][c] = { color: 'b', type: isBerolina ? 's' : 'p', moved: false };
+        b[10][c] = { color: 'w', type: isBerolina ? 's' : 'p', moved: false };
+      }
+      // Alibaba (Y) sur b3, m3 (blancs) et b10, m10 (noirs)
+      b[9][1] = { color: 'w', type: 'y', moved: false };
+      b[9][12] = { color: 'w', type: 'y', moved: false };
+      b[2][1] = { color: 'b', type: 'y', moved: false };
+      b[2][12] = { color: 'b', type: 'y', moved: false };
+      // Zèbre (Z) sur c3, l3 (blancs) et c10, l10 (noirs)
+      b[9][2] = { color: 'w', type: 'z', moved: false };
+      b[9][11] = { color: 'w', type: 'z', moved: false };
+      b[2][2] = { color: 'b', type: 'z', moved: false };
+      b[2][11] = { color: 'b', type: 'z', moved: false };
+      // Amazone (A) et Bouffon (J)
+      b[10][6] = { color: 'w', type: 'a', moved: false };
+      b[1][6] = { color: 'b', type: 'a', moved: false };
+      b[9][7] = { color: 'w', type: 'j', moved: false };
+      b[2][7] = { color: 'b', type: 'j', moved: false };
+      return b;
+    }
+
+    function createInitialGhosts() {
+      if (!specialPiecesEnabled) return { w: null, b: null };
+      const forbiddenCols = [1, 2, 11, 12]; // Alibabas & Zèbres
+      const allowedCols = [];
+      for (let c = 0; c < BOARD_COLS; c++) if (!forbiddenCols.includes(c)) allowedCols.push(c);
+      const wc = allowedCols[Math.floor(Math.random() * allowedCols.length)];
+      const bc = allowedCols[Math.floor(Math.random() * allowedCols.length)];
+      return { w: { r: 8, c: wc }, b: { r: 3, c: bc } };
+    }
+
+    // =========================================================================
+    // MENU & NAVIGATION
+    // =========================================================================
+    function selectMode(mode) {
+      gameMode = mode;
+      const active = 'py-2.5 px-3 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white font-semibold text-sm transition-all';
+      const inactive = 'py-2.5 px-3 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white font-semibold text-sm transition-all';
+      document.getElementById('mode-ai-btn').className = mode === 'ai' ? active : inactive;
+      document.getElementById('mode-local-btn').className = mode === 'local' ? active : inactive;
+      document.getElementById('ai-options').style.display = mode === 'ai' ? 'block' : 'none';
+    }
+
+    function selectDifficulty(diff) {
+      aiDifficulty = diff;
+      const active = 'py-2 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white text-xs font-semibold transition-all';
+      const inactive = 'py-2 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white text-xs font-semibold transition-all';
+      ['easy','medium','hard'].forEach(d => {
+        document.getElementById(`diff-${d}-btn`).className = d === diff ? active : inactive;
+      });
+    }
+
+    function selectColor(color) {
+      playerColor = color;
+      const active = 'py-2.5 px-3 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white font-semibold text-sm transition-all';
+      const inactive = 'py-2.5 px-3 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] hover:text-white font-semibold text-sm transition-all';
+      document.getElementById('color-w-btn').className = color === 'w' ? active : inactive;
+      document.getElementById('color-b-btn').className = color === 'b' ? active : inactive;
+    }
+
+    function toggleSpecialPieces() {
+      specialPiecesEnabled = !specialPiecesEnabled;
+      const btn = document.getElementById('special-pieces-btn');
+      const badge = document.getElementById('special-pieces-badge');
+      const icon = document.getElementById('special-pieces-icon');
+      if (specialPiecesEnabled) {
+        btn.className = 'w-full py-2.5 px-3.5 rounded-xl border border-[#81b64c] bg-[#81b64c]/20 text-white transition-all flex items-center justify-between text-xs sm:text-sm font-semibold cursor-pointer';
+        badge.className = 'px-2 py-0.5 rounded-full bg-[#81b64c] text-[#1f1d1a] text-[10px] font-extrabold uppercase tracking-wide';
+        badge.textContent = 'Activé';
+        icon.textContent = '✨';
+      } else {
+        btn.className = 'w-full py-2.5 px-3.5 rounded-xl border border-[#44423e] bg-[#262421] text-[#b5b2ac] transition-all flex items-center justify-between text-xs sm:text-sm font-semibold cursor-pointer';
+        badge.className = 'px-2 py-0.5 rounded-full bg-[#44423e] text-[#d4d1cb] text-[10px] font-extrabold uppercase tracking-wide';
+        badge.textContent = 'Désactivé';
+        icon.textContent = '♟️';
+      }
+    }
+
+    function startGame() {
+      BOARD_ROWS = specialPiecesEnabled ? 12 : 8;
+      BOARD_COLS = specialPiecesEnabled ? 14 : 8;
+      boardFlipped = (playerColor === 'b');
+      document.getElementById('menu-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      resetState();
+      renderBoard();
+      startTimer();
+      if (gameMode === 'ai' && turn !== playerColor) scheduleAI();
+    }
+
+    function backToMenu() {
+      stopTimer();
+      if (aiTimeout) clearTimeout(aiTimeout);
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('menu-screen').classList.remove('hidden');
+    }
+
+    function restartGame() {
+      if (aiTimeout) clearTimeout(aiTimeout);
+      document.getElementById('gameover-modal').classList.add('hidden');
+      resetState();
+      renderBoard();
+      startTimer();
+      if (gameMode === 'ai' && turn !== playerColor) scheduleAI();
+    }
+
+    function resetState() {
+      board = createInitialBoard();
+      ghosts = createInitialGhosts();
+      turn = 'w';
+      castling = { wK: true, wQ: true, bK: true, bQ: true };
+      enPassant = null;
+      lastMovedType = null;
+      moveHistory = [];
+      capturedWhite = [];
+      capturedBlack = [];
+      stateSnapshots = [];
+      lastMove = null;
+      selected = null;
+      legalMovesForSelected = [];
+      selectedGhost = false;
+      ghostMovesForSelected = [];
+      gameOver = false;
+      timeLeft = { w: INITIAL_TIME, b: INITIAL_TIME };
+      updateUI();
+    }
+
+    function flipBoard() {
+      boardFlipped = !boardFlipped;
+      renderBoard();
+      updateUI();
+    }
+
+    // =========================================================================
+    // ENCYCLOPÉDIE
+    // =========================================================================
+    function openGuideModal() {
+      const container = document.getElementById('guide-content');
+      container.innerHTML = GUIDE_ENTRIES.map(e => `
+        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-[#1f1d1a] border border-[#3d3b37]">
+          <div class="w-10 h-10 shrink-0">${getPieceSVG('w', e.type)}</div>
+          <div>
+            <div class="font-bold text-white">${e.name} <span class="text-[#81b64c] font-mono text-xs">[${e.note}]</span></div>
+            <div class="text-xs text-[#b5b2ac]">${e.desc}</div>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('guide-modal').classList.remove('hidden');
+    }
+    function closeGuideModal() {
+      document.getElementById('guide-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // CHRONOMÈTRE
+    // =========================================================================
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`;
+    }
+
+    function updateTimersUI() {
+      const topTimer = document.getElementById('top-timer');
+      const botTimer = document.getElementById('bottom-timer');
+      if (!topTimer || !botTimer) return;
+      const topIsWhite = boardFlipped;
+      topTimer.textContent = formatTime(topIsWhite ? timeLeft.w : timeLeft.b);
+      botTimer.textContent = formatTime(topIsWhite ? timeLeft.b : timeLeft.w);
+      topTimer.classList.toggle('text-white', (topIsWhite ? 'w' : 'b') === turn);
+      topTimer.classList.toggle('text-[#b5b2ac]', (topIsWhite ? 'w' : 'b') !== turn);
+      botTimer.classList.toggle('text-white', (topIsWhite ? 'b' : 'w') === turn);
+      botTimer.classList.toggle('text-[#b5b2ac]', (topIsWhite ? 'b' : 'w') !== turn);
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerInterval = setInterval(() => {
+        if (gameOver) return;
+        timeLeft[turn]--;
+        updateTimersUI();
+        if (timeLeft[turn] <= 0) {
+          gameOver = true;
+          stopTimer();
+          showGameOver('⏰', 'Temps écoulé !', `${turn === 'w' ? 'Les Noirs' : 'Les Blancs'} remportent la partie au temps.`);
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    // =========================================================================
+    // LOGIQUE D'ÉCHECS & PIÈCES SPÉCIALES
+    // =========================================================================
+    function inBounds(r, c) {
+      return r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS;
+    }
+
+    function cloneBoard(b) {
+      return b.map(row => row.map(cell => cell ? { ...cell } : null));
+    }
+
+    function isParalyzed(r, c, color) {
+      if (!specialPiecesEnabled) return false;
+      const enemyGhost = ghosts[color === 'w' ? 'b' : 'w'];
+      if (!enemyGhost) return false;
+      return Math.max(Math.abs(r - enemyGhost.r), Math.abs(c - enemyGhost.c)) <= 2;
+    }
+
+    function findKing(b, color) {
+      for (let r = 0; r < BOARD_ROWS; r++) {
+        for (let c = 0; c < BOARD_COLS; c++) {
+          const p = b[r][c];
+          if (p && p.color === color && p.type === 'k') return { r, c };
+        }
+      }
+      return null;
+    }
+
+    function getGhostMoves(color) {
+      const g = ghosts[color];
+      if (!g) return [];
+      const moves = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = g.r + dr, nc = g.c + dc;
+          if (!inBounds(nr, nc)) continue;
+          const target = board[nr][nc];
+          if (target && target.color === color) continue; // Empêche d'aller sur ses propres pièces
+          moves.push({ r: nr, c: nc });
+        }
+      }
+      return moves;
+    }
+
+    function generatePseudoMoves(b, r, c, ignoreParalyze = false, ep = enPassant, cast = castling) {
+      const p = b[r][c];
+      if (!p) return [];
+      if (!ignoreParalyze && isParalyzed(r, c, p.color)) return [];
+      const opp = p.color === 'w' ? 'b' : 'w';
+      const moves = [];
+      const type = p.type === 'j' && lastMovedType && lastMovedType !== 'j' ? lastMovedType : p.type;
+
+      const addSlide = (dirs) => {
+        for (const [dr, dc] of dirs) {
+          let nr = r + dr, nc = c + dc;
+          while (inBounds(nr, nc)) {
+            const t = b[nr][nc];
+            if (!t) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+            else {
+              if (t.color === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+      };
+
+      const addLeaps = (offsets) => {
+        for (const [dr, dc] of offsets) {
+          const nr = r + dr, nc = c + dc;
+          if (!inBounds(nr, nc)) continue;
+          const t = b[nr][nc];
+          if (!t || t.color === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+        }
+      };
+
+      if (type === 'p') {
+        const dir = p.color === 'w' ? -1 : 1;
+        const startRow = p.color === 'w' ? BOARD_ROWS - 2 : 1;
+        const nr = r + dir;
+        if (inBounds(nr, c) && !b[nr][c]) {
+          moves.push({ fromR: r, fromC: c, toR: nr, toC: c });
+          const nr2 = r + 2 * dir;
+          if (r === startRow && inBounds(nr2, c) && !b[nr2][c]) {
+            moves.push({ fromR: r, fromC: c, toR: nr2, toC: c, doubleStep: true });
+          }
+        }
+        for (const dc of [-1, 1]) {
+          const nc = c + dc;
+          if (!inBounds(nr, nc)) continue;
+          if (b[nr][nc] && b[nr][nc].color === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+          else if (ep && ep.r === nr && ep.c === nc && ep.pieceType === 'p') {
+            moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, enPassant: true });
+          }
+        }
+      } else if (type === 's') { // Berolina
+        const dir = p.color === 'w' ? -1 : 1;
+        const startRow = p.color === 'w' ? BOARD_ROWS - 2 : 1;
+        const capR = r + dir;
+        if (inBounds(capR, c) && b[capR][c] && b[capR][c].color === opp) {
+          moves.push({ fromR: r, fromC: c, toR: capR, toC: c });
+        }
+        if (ep && ep.pieceType === 's' && ep.r === capR && ep.c === c) {
+          moves.push({ fromR: r, fromC: c, toR: capR, toC: c, enPassant: true });
+        }
+        for (const dc of [-1, 1]) {
+          const nr = r + dir, nc = c + dc;
+          if (inBounds(nr, nc) && !b[nr][nc]) {
+            moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+            const nr2 = r + 2 * dir, nc2 = c + 2 * dc;
+            if (r === startRow && inBounds(nr2, nc2) && !b[nr2][nc2]) {
+              moves.push({ fromR: r, fromC: c, toR: nr2, toC: nc2, doubleStep: true });
+            }
+          }
+        }
+      } else if (type === 'n') {
+        addLeaps([[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]);
+      } else if (type === 'c') { // Chameau 3x1
+        addLeaps([[-3,-1],[-3,1],[-1,-3],[-1,3],[1,-3],[1,3],[3,-1],[3,1]]);
+      } else if (type === 'y') { // Alibaba 2 cases
+        addLeaps([[-2,0],[2,0],[0,-2],[0,2],[-2,-2],[-2,2],[2,-2],[2,2]]);
+      } else if (type === 'z') { // Zèbre
+        addLeaps([
+          [-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1],
+          [-1,0],[1,0],[0,-1],[0,1],
+          [-3,-2],[-3,2],[-2,-3],[-2,3],[2,-3],[2,3],[3,-2],[3,2]
+        ]);
+      } else if (type === 'o') { // Écuyer
+        addLeaps([
+          [-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1],
+          [-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]
+        ]);
+      } else if (type === 'b') {
+        addSlide([[-1,-1],[-1,1],[1,-1],[1,1]]);
+      } else if (type === 'r') {
+        addSlide([[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (type === 'e') { // Éléphant = Tour + Cavalier
+        addSlide([[-1,0],[1,0],[0,-1],[0,1]]);
+        addLeaps([[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]);
+      } else if (type === 'q') {
+        addSlide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (type === 'a') { // Amazone = Dame + Cavalier
+        addSlide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+        addLeaps([[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]);
+      } else if (type === 'g') { // Sauterelle
+        const dirs = [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+        for (const [dr, dc] of dirs) {
+          let nr = r + dr, nc = c + dc;
+          let jumped = false;
+          while (inBounds(nr, nc)) {
+            if (b[nr][nc]) {
+              if (!jumped) jumped = true;
+              else break;
+            } else if (jumped) {
+              moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+              break;
+            }
+            if (jumped && b[nr + dr]?.[nc + dc]?.color === opp) {
+              moves.push({ fromR: r, fromC: c, toR: nr + dr, toC: nc + dc });
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+      } else if (type === 'k') {
+        addLeaps([[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]);
+        if (!p.moved && !specialPiecesEnabled) {
+          const row = p.color === 'w' ? 7 : 0;
+          if (cast[p.color + 'K'] && !b[row][5] && !b[row][6]) moves.push({ fromR: row, fromC: 4, toR: row, toC: 6, castle: 'K' });
+          if (cast[p.color + 'Q'] && !b[row][1] && !b[row][2] && !b[row][3]) moves.push({ fromR: row, fromC: 4, toR: row, toC: 2, castle: 'Q' });
+        }
+      }
+      return moves;
+    }
+
+    function isSquareAttacked(b, r, c, byColor) {
+      for (let rr = 0; rr < BOARD_ROWS; rr++) {
+        for (let cc = 0; cc < BOARD_COLS; cc++) {
+          const p = b[rr][cc];
+          if (!p || p.color !== byColor) continue;
+          const pm = generatePseudoMoves(b, rr, cc, true, null, {});
+          if (pm.some(m => m.toR === r && m.toC === c)) return true;
+        }
+      }
+      return false;
+    }
+
+    function applyMoveOnBoard(b, m) {
+      const nb = cloneBoard(b);
+      const p = nb[m.fromR][m.fromC];
+      nb[m.fromR][m.fromC] = null;
+      if (m.enPassant) nb[m.fromR][m.toC] = null;
+      if (m.castle === 'K') {
+        nb[m.fromR][5] = nb[m.fromR][7];
+        nb[m.fromR][7] = null;
+      } else if (m.castle === 'Q') {
+        nb[m.fromR][3] = nb[m.fromR][0];
+        nb[m.fromR][0] = null;
+      }
+      p.moved = true;
+      if (m.promo) p.type = m.promo;
+      nb[m.toR][m.toC] = p;
+      return nb;
+    }
+
+    function getLegalMovesForPiece(r, c) {
+      const p = board[r][c];
+      if (!p || p.color !== turn) return [];
+      const pseudo = generatePseudoMoves(board, r, c);
+      const opp = turn === 'w' ? 'b' : 'w';
+      return pseudo.filter(m => {
+        if (m.castle) {
+          if (isSquareAttacked(board, r, c, opp)) return false;
+          const midC = m.castle === 'K' ? 5 : 3;
+          if (isSquareAttacked(board, r, midC, opp)) return false;
+        }
+        const nb = applyMoveOnBoard(board, m);
+        const king = findKing(nb, turn);
+        return king && !isSquareAttacked(nb, king.r, king.c, opp);
+      });
+    }
+
+    function getAllLegalMoves(color) {
+      const saved = turn;
+      turn = color;
+      const all = [];
+      for (let r = 0; r < BOARD_ROWS; r++) {
+        for (let c = 0; c < BOARD_COLS; c++) {
+          if (board[r][c]?.color === color) all.push(...getLegalMovesForPiece(r, c));
+        }
+      }
+      turn = saved;
+      return all;
+    }
+
+    // =========================================================================
+    // EXÉCUTION DES COUPS
+    // =========================================================================
+    function executeMove(m, promoChoice = null) {
+      const p = board[m.fromR][m.fromC];
+      const promoRow = p.color === 'w' ? 0 : BOARD_ROWS - 1;
+      if ((p.type === 'p' || p.type === 's') && m.toR === promoRow && !promoChoice) {
+        if (gameMode === 'ai' && p.color !== playerColor) {
+          promoChoice = specialPiecesEnabled ? 'a' : 'q';
+        } else {
+          pendingPromotion = m;
+          showPromotionModal(p.color);
+          return;
+        }
+      }
+      if (promoChoice) m.promo = promoChoice;
+
+      stateSnapshots.push({
+        board: cloneBoard(board),
+        turn,
+        castling: { ...castling },
+        enPassant: enPassant ? { ...enPassant } : null,
+        lastMovedType,
+        ghosts: { w: ghosts.w ? { ...ghosts.w } : null, b: ghosts.b ? { ...ghosts.b } : null },
+        capturedWhite: [...capturedWhite],
+        capturedBlack: [...capturedBlack],
+        moveHistory: [...moveHistory],
+        lastMove: lastMove ? { ...lastMove } : null
+      });
+
+      const target = m.enPassant ? board[m.fromR][m.toC] : board[m.toR][m.toC];
+      if (target) {
+        if (target.color === 'w') capturedWhite.push(target);
+        else capturedBlack.push(target);
+      }
+
+      if (p.type === 'k') {
+        castling[p.color + 'K'] = false;
+        castling[p.color + 'Q'] = false;
+      }
+      if (p.type === 'r' && m.fromC === 0) castling[p.color + 'Q'] = false;
+      if (p.type === 'r' && m.fromC === BOARD_COLS - 1) castling[p.color + 'K'] = false;
+
+      if (m.doubleStep) {
+        enPassant = { r: (m.fromR + m.toR) / 2, c: p.type === 'p' ? m.toC : (m.fromC + m.toC) / 2, pieceType: p.type };
+      } else {
+        enPassant = null;
+      }
+
+      const notation = (NOTATION_MAP[p.type] || '') + (target ? 'x' : '') + FILES[m.toC] + (BOARD_ROWS - m.toR) + (m.promo ? '=' + (NOTATION_MAP[m.promo] || 'Q') : '');
+      moveHistory.push(notation);
+      lastMovedType = p.type;
+      lastMove = m;
+      board = applyMoveOnBoard(board, m);
+      turn = turn === 'w' ? 'b' : 'w';
+      selected = null;
+      legalMovesForSelected = [];
+      selectedGhost = false;
+      ghostMovesForSelected = [];
+
+      renderBoard();
+      updateUI();
+      checkEndGame();
+      if (!gameOver && gameMode === 'ai' && turn !== playerColor) scheduleAI();
+    }
+
+    function executeGhostMove(r, c) {
+      ghosts[turn] = { r, c };
+      moveHistory.push(`👻${FILES[c]}${BOARD_ROWS - r}`);
+      turn = turn === 'w' ? 'b' : 'w';
+      selectedGhost = false;
+      ghostMovesForSelected = [];
+      renderBoard();
+      updateUI();
+      if (!gameOver && gameMode === 'ai' && turn !== playerColor) scheduleAI();
+    }
+
+    function undoMove() {
+      if (stateSnapshots.length === 0) return;
+      const snap = stateSnapshots.pop();
+      board = snap.board;
+      turn = snap.turn;
+      castling = snap.castling;
+      enPassant = snap.enPassant;
+      lastMovedType = snap.lastMovedType;
+      ghosts = snap.ghosts;
+      capturedWhite = snap.capturedWhite;
+      capturedBlack = snap.capturedBlack;
+      moveHistory = snap.moveHistory;
+      lastMove = snap.lastMove;
+      gameOver = false;
+      selected = null;
+      legalMovesForSelected = [];
+      renderBoard();
+      updateUI();
+    }
+
+    function showPromotionModal(color) {
+      const choices = specialPiecesEnabled ? ['a','e','q','r','b','n','z'] : ['q','r','b','n'];
+      const el = document.getElementById('promotion-choices');
+      el.innerHTML = choices.map(t => `<button onclick="choosePromotion('${t}')" class="w-12 h-12 rounded-xl bg-[#3d3b37] hover:bg-[#81b64c] p-1 transition-colors">${getPieceSVG(color, t)}</button>`).join('');
+      document.getElementById('promotion-modal').classList.remove('hidden');
+    }
+
+    function choosePromotion(type) {
+      document.getElementById('promotion-modal').classList.add('hidden');
+      const m = pendingPromotion;
+      pendingPromotion = null;
+      if (m) executeMove(m, type);
+    }
+
+    function checkEndGame() {
+      const moves = getAllLegalMoves(turn);
+      const king = findKing(board, turn);
+      const inCheck = king && isSquareAttacked(board, king.r, king.c, turn === 'w' ? 'b' : 'w');
+      if (moves.length === 0) {
+        gameOver = true;
+        stopTimer();
+        if (inCheck) {
+          showGameOver('🏆', 'Échec et mat !', `${turn === 'w' ? 'Les Noirs' : 'Les Blancs'} remportent la partie.`);
+        } else {
+          showGameOver('🤝', 'Pat !', 'La partie est nulle.');
+        }
+      }
+    }
+
+    function showGameOver(icon, title, subtitle) {
+      document.getElementById('gameover-icon').textContent = icon;
+      document.getElementById('gameover-title').textContent = title;
+      document.getElementById('gameover-subtitle').textContent = subtitle;
+      document.getElementById('gameover-modal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // IA SIMPLE
+    // =========================================================================
+    function scheduleAI() {
+      if (aiTimeout) clearTimeout(aiTimeout);
+      aiTimeout = setTimeout(() => makeAIMove(), 350);
+    }
+
+    function makeAIMove() {
+      if (gameOver) return;
+      const moves = getAllLegalMoves(turn);
+      if (moves.length === 0) return;
+      if (aiDifficulty === 'easy') {
+        executeMove(moves[Math.floor(Math.random() * moves.length)]);
+        return;
+      }
+      let best = moves[0];
+      let bestScore = -999999;
+      for (const m of moves) {
+        const target = board[m.toR][m.toC];
+        let score = target ? (PIECE_VALUES[target.type] || 100) : 0;
+        score += Math.random() * 15;
+        if (score > bestScore) { bestScore = score; best = m; }
+      }
+      executeMove(best, specialPiecesEnabled ? 'a' : 'q');
+    }
+
+    // =========================================================================
+    // RENDU DU PLATEAU & INTERACTIONS
+    // =========================================================================
+    function renderBoard() {
+      const boardEl = document.getElementById('board');
+      boardEl.style.gridTemplateColumns = `repeat(${BOARD_COLS}, minmax(0, 1fr))`;
+      boardEl.innerHTML = '';
+
+      const king = findKing(board, turn);
+      const inCheck = king && isSquareAttacked(board, king.r, king.c, turn === 'w' ? 'b' : 'w');
+      const myGhost = specialPiecesEnabled ? ghosts[turn] : null;
+
+      for (let vr = 0; vr < BOARD_ROWS; vr++) {
+        for (let vc = 0; vc < BOARD_COLS; vc++) {
+          const r = boardFlipped ? BOARD_ROWS - 1 - vr : vr;
+          const c = boardFlipped ? BOARD_COLS - 1 - vc : vc;
+          const isLight = (r + c) % 2 === 0;
+          const sq = document.createElement('div');
+          sq.className = `relative aspect-square flex items-center justify-center cursor-pointer ${isLight ? 'square-light' : 'square-dark'}`;
+          sq.dataset.r = r;
+          sq.dataset.c = c;
+
+          if ((lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) || (selected && selected.r === r && selected.c === c)) {
+            sq.className = `relative aspect-square flex items-center justify-center cursor-pointer ${isLight ? 'square-highlight-light' : 'square-highlight-dark'}`;
+          }
+          if (myGhost && Math.max(Math.abs(r - myGhost.r), Math.abs(c - myGhost.c)) <= 2) {
+            sq.classList.add('ghost-aura');
+          }
+          if (inCheck && king.r === r && king.c === c) {
+            sq.classList.add('check-glow');
+          }
+
+          const p = board[r][c];
+          const hasWhiteGhost = ghosts.w && ghosts.w.r === r && ghosts.w.c === c;
+          const hasBlackGhost = ghosts.b && ghosts.b.r === r && ghosts.b.c === c;
+          if (p) sq.title = PIECE_NAMES[p.type] || p.type;
+          else if (hasWhiteGhost || hasBlackGhost) sq.title = 'Fantôme';
+
+          if (p) {
+            const inner = document.createElement('div');
+            inner.className = 'w-[88%] h-[88%] pointer-events-none';
+            inner.innerHTML = getPieceSVG(p.color, p.type);
+            sq.appendChild(inner);
+          }
+          if (hasWhiteGhost || hasBlackGhost) {
+            const gDiv = document.createElement('div');
+            gDiv.className = 'absolute inset-0 p-1 pointer-events-none opacity-85';
+            gDiv.innerHTML = getPieceSVG(hasWhiteGhost ? 'w' : 'b', 'ghost');
+            sq.appendChild(gDiv);
+          }
+
+          if (legalMovesForSelected.some(m => m.toR === r && m.toC === c)) {
+            if (p) {
+              const ring = document.createElement('div');
+              ring.className = 'capture-ring';
+              sq.appendChild(ring);
+            } else {
+              const dot = document.createElement('div');
+              dot.className = 'move-dot';
+              sq.appendChild(dot);
+            }
+          }
+          if (ghostMovesForSelected.some(m => m.r === r && m.c === c)) {
+            const dot = document.createElement('div');
+            dot.className = 'move-dot';
+            dot.style.backgroundColor = 'rgba(168, 85, 247, 0.55)';
+            sq.appendChild(dot);
+          }
+
+          sq.addEventListener('pointerdown', (e) => handlePointerDown(e, r, c));
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function handlePointerDown(e, r, c) {
+      if (gameOver || pendingPromotion) return;
+      if (gameMode === 'ai' && turn !== playerColor) return;
+
+      if (selectedGhost && ghostMovesForSelected.some(m => m.r === r && m.c === c)) {
+        executeGhostMove(r, c);
+        return;
+      }
+
+      const foundMove = legalMovesForSelected.find(m => m.toR === r && m.toC === c);
+      if (foundMove) {
+        executeMove(foundMove);
+        return;
+      }
+
+      const myGhost = ghosts[turn];
+      if (specialPiecesEnabled && myGhost && myGhost.r === r && myGhost.c === c && !board[r][c]) {
+        selected = null;
+        legalMovesForSelected = [];
+        selectedGhost = true;
+        ghostMovesForSelected = getGhostMoves(turn);
+        renderBoard();
+        return;
+      }
+
+      const p = board[r][c];
+      if (p && p.color === turn) {
+        selectedGhost = false;
+        ghostMovesForSelected = [];
+        selected = { r, c };
+        legalMovesForSelected = getLegalMovesForPiece(r, c);
+        renderBoard();
+      } else {
+        selected = null;
+        legalMovesForSelected = [];
+        selectedGhost = false;
+        ghostMovesForSelected = [];
+        renderBoard();
+      }
+    }
+
+    function updateUI() {
+      const topIsWhite = boardFlipped;
+      document.getElementById('top-name').textContent = topIsWhite ? 'Blancs' : 'Noirs';
+      document.getElementById('bottom-name').textContent = topIsWhite ? 'Noirs' : 'Blancs';
+      document.getElementById('top-avatar').textContent = topIsWhite ? '♔' : '♚';
+      document.getElementById('bottom-avatar').textContent = topIsWhite ? '♚' : '♔';
+
+      const renderCap = (list) => list.map(p => `<span class="w-4 h-4 sm:w-5 sm:h-5 inline-block -mr-1">${getPieceSVG(p.color, p.type)}</span>`).join('');
+      if (topIsWhite) {
+        document.getElementById('top-captured').innerHTML = renderCap(capturedWhite);
+        document.getElementById('bottom-captured').innerHTML = renderCap(capturedBlack);
+      } else {
+        document.getElementById('top-captured').innerHTML = renderCap(capturedBlack);
+        document.getElementById('bottom-captured').innerHTML = renderCap(capturedWhite);
+      }
+
+      document.getElementById('status-box').textContent = turn === 'w' ? 'Aux Blancs de jouer' : 'Aux Noirs de jouer';
+
+      const histEl = document.getElementById('move-history');
+      let html = '';
+      for (let i = 0; i < moveHistory.length; i += 2) {
+        html += `<div class="grid grid-cols-7 px-2 py-1 rounded ${i % 4 === 0 ? 'bg-[#262421]' : ''}">
+          <span class="text-[#78756f]">${i/2 + 1}.</span>
+          <span class="col-span-3">${moveHistory[i] || ''}</span>
+          <span class="col-span-3">${moveHistory[i+1] || ''}</span>
+        </div>`;
+      }
+      histEl.innerHTML = html;
+      histEl.parentElement.scrollTop = histEl.parentElement.scrollHeight;
+      updateTimersUI();
+    }
+  </script>
+</body>
+</html>
